@@ -3,7 +3,8 @@ import { z } from "zod";
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   APP_URL: z.url().default("http://localhost:3000"),
-  PUBLISH_MODE: z.enum(["mock"]).default("mock"),
+  PUBLISH_MODE: z.enum(["mock", "buffer"]).default("mock"),
+  BUFFER_API_KEY: z.string().trim().default(""),
   STORAGE_DRIVER: z.enum(["local", "r2"]).default("local"),
   STORAGE_DIR: z.string().default("./storage"),
   R2_ACCOUNT_ID: z.string().default(""),
@@ -28,6 +29,9 @@ export function env() {
     !(e.R2_ACCOUNT_ID && e.R2_ACCESS_KEY_ID && e.R2_SECRET_ACCESS_KEY && e.R2_BUCKET)
   ) {
     throw new Error("STORAGE_DRIVER is r2, so all four R2_ settings are needed in your .env file.");
+  }
+  if (e.PUBLISH_MODE === "buffer" && !e.BUFFER_API_KEY) {
+    throw new Error("PUBLISH_MODE is buffer, so BUFFER_API_KEY is needed in your .env file.");
   }
   return (cached = e);
 }

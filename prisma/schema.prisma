@@ -97,22 +97,29 @@ model Brand {
 
 /// One brand's settings on one platform.
 model BrandPlatform {
-  id            String              @id @default(cuid())
-  brandId       String
-  brand         Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  platform      Platform
-  enabled       Boolean             @default(true)
-  handle        String              @default("")
-  hashtags      String[]            @default([])
-  landingUrl    String              @default("")
-  dailyCap      Int                 @default(1)
-  minGapMinutes Int                 @default(0)
-  connection    PlatformConnection?
+  id                   String              @id @default(cuid())
+  brandId              String
+  brand                Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  platform             Platform
+  enabled              Boolean             @default(true)
+  handle               String              @default("")
+  hashtags             String[]            @default([])
+  landingUrl           String              @default("")
+  dailyCap             Int                 @default(1)
+  minGapMinutes        Int                 @default(0)
+  /// The Buffer account this publishes to. Unique, so two brands can never share one by mistake.
+  bufferChannelId      String?             @unique
+  bufferOrganizationId String?
+  /// YouTube only. 22 is People & Blogs.
+  youtubeCategoryId    String              @default("22")
+  /// TikTok only. Adds TikTok's "Promotional content" label, for posts about your own business.
+  tiktokPromotional    Boolean             @default(true)
+  connection           PlatformConnection?
 
   @@unique([brandId, platform])
 }
 
-/// OAuth tokens for a connected account (Phase 2). Token columns hold AES-256-GCM ciphertext only.
+/// OAuth tokens for publishing straight to a platform. Unused while publishing goes through Buffer. Token columns hold AES-256-GCM ciphertext only.
 model PlatformConnection {
   id                    String        @id @default(cuid())
   brandPlatformId       String        @unique
@@ -188,27 +195,30 @@ model PostMedia {
 }
 
 model PostTarget {
-  id               String           @id @default(cuid())
-  postId           String
-  post             Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
-  platform         Platform
+  id                 String           @id @default(cuid())
+  postId             String
+  post               Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform           Platform
   /// Exactly the text that will be published, hashtags and link included.
-  caption          String
-  status           PostStatus       @default(DRAFT)
-  approvedAt       DateTime?        @db.Timestamptz(3)
-  scheduledAt      DateTime?        @db.Timestamptz(3)
+  caption            String
+  status             PostStatus       @default(DRAFT)
+  approvedAt         DateTime?        @db.Timestamptz(3)
+  scheduledAt        DateTime?        @db.Timestamptz(3)
   /// The owner chose to go over the daily cap or inside the minimum gap for this slot.
-  limitOverride    Boolean          @default(false)
-  publishedAt      DateTime?        @db.Timestamptz(3)
-  externalUrl      String?
-  errorCode        String?
-  errorMessage     String?
-  currentAttemptId String?
+  limitOverride      Boolean          @default(false)
+  /// Mode the app was in when the owner last approved or scheduled this. A post approved in
+  /// practice never goes out for real. True by default, so a missing value is the safe one.
+  approvedInPractice Boolean          @default(true)
+  publishedAt        DateTime?        @db.Timestamptz(3)
+  externalUrl        String?
+  errorCode          String?
+  errorMessage       String?
+  currentAttemptId   String?
   /// Refreshed while a publish is running, so a crashed worker can be told from a slow one.
-  heartbeatAt      DateTime?        @db.Timestamptz(3)
-  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
-  attempts         PublishAttempt[]
+  heartbeatAt        DateTime?        @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+  attempts           PublishAttempt[]
 
   @@unique([postId, platform])
   @@index([status, scheduledAt])

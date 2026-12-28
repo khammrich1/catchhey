@@ -25,7 +25,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
   const [failed, attempts] = await Promise.all([
     db.postTarget.findMany({
       where: { status: "FAILED", post: { archivedAt: null } },
-      include: { post: { include: { brand: true } } },
+      include: { post: { include: { brand: true } }, attempts: { select: { id: true, externalId: true } } },
       orderBy: { updatedAt: "desc" },
     }),
     db.publishAttempt.findMany({
@@ -51,6 +51,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                   heading={`${t.post.brand.name} on ${PLATFORM_NAMES[t.platform]}`}
                   caption={t.caption || t.post.title}
                   message={t.errorMessage ?? "No reason was given."}
+                  canCheck={t.errorCode === OUTCOME_UNKNOWN && t.attempts.some((a) => a.id === t.currentAttemptId && a.externalId !== null)}
                   unclear={t.errorCode === OUTCOME_UNKNOWN}
                 />
               </li>

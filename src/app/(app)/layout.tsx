@@ -2,6 +2,7 @@ import { signOutAction } from "@/app/actions";
 import { Nav } from "@/components/nav";
 import { requireOwner } from "@/server/auth";
 import { db } from "@/server/db";
+import { isPracticeMode } from "@/server/platforms";
 import { isWorkerRunning } from "@/server/status";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   return (
     <div className="md:flex">
-      <Nav waiting={waiting} failed={failed}>
+      <Nav waiting={waiting} failed={failed} practice={isPracticeMode()}>
         <form action={signOutAction}>
           <button className="text-sm text-soft hover:text-ink">Sign out</button>
         </form>

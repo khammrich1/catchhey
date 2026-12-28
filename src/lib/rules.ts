@@ -1,4 +1,4 @@
-import { CAPTION_LIMITS, captionLength, findHashtags, findMentions, hasLink } from "./caption";
+import { CAPTION_LIMITS, captionLength, findHashtags, findMentions } from "./caption";
 import { Platform, PLATFORM_NAMES } from "./platforms";
 
 /**
@@ -112,7 +112,6 @@ export function checkPost(
     }
     case Platform.X: {
       if (!caption.trim() && media.length === 0) error("X needs text, an image or a video.");
-      if (hasLink(caption)) warn("X charges more to publish a post with a link: about $0.20 instead of $0.015.");
       if (images.length > 4) error(`X allows 4 images. This post has ${images.length}.`);
       images.forEach((image, i) => {
         if (image.bytes > 5 * MB) error(`Image ${i + 1} is over X's 5 MB limit.`);

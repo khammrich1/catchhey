@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { markLiveAction, retryAction } from "@/app/actions";
+import { checkUnclearAction, markLiveAction, retryAction } from "@/app/actions";
 import { useScheduling } from "./conflict-dialog";
 
 export function FailedPost(props: {
@@ -13,6 +13,8 @@ export function FailedPost(props: {
   message: string;
   /** The platform never confirmed, so the owner has to check before retrying. */
   unclear: boolean;
+  /** Buffer has the post, so it can be asked what happened. */
+  canCheck: boolean;
 }) {
   const [at, setAt] = useState("");
   const [url, setUrl] = useState("");
@@ -29,6 +31,11 @@ export function FailedPost(props: {
       <p className="text-sm text-stop">{props.message}</p>
       {props.unclear && (
         <div className="rounded-lg bg-warn-bg p-4 text-sm text-warn">
+          {props.canCheck && (
+            <button className="btn mb-3 text-ink" disabled={pending} onClick={() => run(() => checkUnclearAction(props.targetId))}>
+              Ask Buffer what happened
+            </button>
+          )}
           <p className="font-semibold">Check the account before doing anything here. Is the post live?</p>
           <div className="mt-3 flex flex-wrap gap-2 text-ink">
             <input

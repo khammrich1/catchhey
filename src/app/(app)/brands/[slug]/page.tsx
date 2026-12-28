@@ -5,6 +5,7 @@ import { BrandEditor } from "@/components/brand-editor";
 import { PageTitle } from "@/components/ui";
 import { PLATFORMS } from "@/lib/platforms";
 import { requireOwner } from "@/server/auth";
+import { bufferAccounts } from "@/server/buffer-accounts";
 import { db } from "@/server/db";
 
 export const metadata: Metadata = { title: "Brand settings" };
@@ -13,6 +14,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   await requireOwner();
   const brand = await db.brand.findUnique({ where: { slug: (await params).slug }, include: { platforms: true } });
   if (!brand) notFound();
+  const buffer = await bufferAccounts();
   return (
     <div className="mx-auto max-w-3xl">
       <PageTitle action={<Link className="text-sm text-soft underline hover:text-ink" href="/brands">All brands</Link>}>{brand.name}</PageTitle>
@@ -21,6 +23,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
       )}
       <BrandEditor
         brandId={brand.id}
+        buffer={buffer}
         initial={{
           name: brand.name,
           description: brand.description,
@@ -41,6 +44,9 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
               landingUrl: p?.landingUrl ?? "",
               dailyCap: p?.dailyCap ?? 1,
               minGapMinutes: p?.minGapMinutes ?? 0,
+              bufferChannelId: p?.bufferChannelId ?? null,
+              youtubeCategoryId: p?.youtubeCategoryId ?? "22",
+              tiktokPromotional: p?.tiktokPromotional ?? true,
             };
           }),
         }}

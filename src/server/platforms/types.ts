@@ -1,4 +1,3 @@
-import type { PlatformConnection } from "@/generated/prisma/client";
 import type { Platform } from "@/lib/platforms";
 import type { Issue, RuleMedia } from "@/lib/rules";
 
@@ -14,18 +13,32 @@ export interface PublishRequest {
   media: PublishMedia[];
 }
 
+/** The account a brand publishes to on one platform, with its per-account settings. */
+export interface PublishAccount {
+  channelId: string;
+  organizationId: string;
+  youtubeCategoryId: string;
+  tiktokPromotional: boolean;
+}
+
 export interface PublishContext {
-  /** Null only for the mock adapter. */
-  connection: PlatformConnection | null;
+  /** Null when the brand has no account connected, which only practice mode allows. */
+  account: PublishAccount | null;
   /** Unique per attempt. Pass it to platforms that support idempotent requests. */
   idempotencyKey: string;
   attemptNumber: number;
   signal: AbortSignal;
+  /**
+   * Saves the service's own id for the post as soon as it has one, before the result is known.
+   * If the worker stops after this, the id is how the result is found later.
+   */
+  onAccepted(externalId: string): Promise<void>;
 }
 
 export interface PublishResult {
   externalId: string;
-  externalUrl: string;
+  /** Null when the service published the post but gave no link. */
+  externalUrl: string | null;
   /** The platform's reply, kept in the log. Must not contain tokens. */
   response: unknown;
 }
@@ -33,12 +46,6 @@ export interface PublishResult {
 export interface PlatformHealth {
   status: "ok" | "needs_reconnect" | "unavailable";
   message: string;
-}
-
-export interface RefreshedToken {
-  accessToken: string;
-  refreshToken?: string;
-  expiresAt: Date | null;
 }
 
 export interface PlatformAdapter {
@@ -52,8 +59,14 @@ export interface PlatformAdapter {
    * Any other error, including a timeout, is treated as "may have published".
    */
   publish(request: PublishRequest, context: PublishContext): Promise<PublishResult>;
-  refreshToken(connection: PlatformConnection): Promise<RefreshedToken>;
-  getHealth(connection: PlatformConnection | null): Promise<PlatformHealth>;
+  /**
+   * Looks up a post the service accepted earlier. Null means still in progress.
+   * Throws PublishError if it failed.
+   */
+  lookup(externalId: string, signal: AbortSignal): Promise<PublishResult | null>;
+  /** Renews the login, for services whose logins expire. */
+  refreshToken(account: PublishAccount): Promise<void>;
+  getHealth(account: PublishAccount | null): Promise<PlatformHealth>;
 }
 
 /** The platform definitely did not publish the post. */

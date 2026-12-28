@@ -3,6 +3,7 @@ import type { BrandPlatform, Platform } from "@/generated/prisma/client";
 import { PLATFORM_NAMES } from "@/lib/platforms";
 import { dayKey, formatDay, formatTime, TIME_ZONE } from "@/lib/time";
 import type { Tx } from "./db";
+import { isPracticeMode } from "./platforms";
 
 export const OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN";
 
@@ -33,6 +34,7 @@ interface Options {
 
 /**
  * Times already used on this account. A post with an unclear result counts, since it may be live.
+ * Practice posts do not use up real slots.
  */
 async function usedTimes(tx: Tx, limits: Limits, from: Date, to: Date, { exceptTargetId, sentOnly }: Options) {
   const window = { gte: from, lt: to };
@@ -40,6 +42,7 @@ async function usedTimes(tx: Tx, limits: Limits, from: Date, to: Date, { exceptT
     where: {
       id: { not: exceptTargetId },
       platform: limits.platform,
+      approvedInPractice: isPracticeMode(),
       post: { brandId: limits.brandId },
       OR: [
         { status: { in: sentOnly ? ["PUBLISHING"] : ["SCHEDULED", "PUBLISHING"] }, scheduledAt: window },

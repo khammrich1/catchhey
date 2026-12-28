@@ -2,7 +2,7 @@
 
 Approve and schedule social posts for all your brands in one place. Nothing publishes until you approve it.
 
-**Right now the app runs in practice mode.** Uploads, approvals, the calendar and the bot API all work, but nothing is sent to a real Instagram, YouTube, X or TikTok account. Connecting real accounts is Phase 2.
+**The app starts in practice mode.** Everything works, but nothing is sent to a real account. When you're ready, it publishes to Instagram, YouTube, X and TikTok [through Buffer](#publish-for-real-with-buffer), so you don't need a developer account on any of them.
 
 ## Run it on Windows
 
@@ -53,6 +53,49 @@ Posts go out only while the app is running. If the computer is off or asleep at 
 3. **Log:** within about 15 seconds of that time, the practice publish shows up.
 
 To try a failure, put `[mock:fail-once]` in a caption, then press Retry in the Log. `[mock:timeout]` shows what happens when a platform never confirms.
+
+## Publish for real with Buffer
+
+Set up the app first, using the steps above.
+
+**1. Connect your accounts in Buffer**
+
+1. Make an account at [buffer.com](https://buffer.com). The free plan connects up to three accounts.
+2. In Buffer, connect each brand's Instagram, YouTube, X and TikTok with its normal login.
+3. Instagram has to be a Professional account, which is free. In the Instagram app, look for the option to switch to a professional account in your settings. Buffer can't publish to a personal one by itself.
+
+**2. Give the app a Buffer key**
+
+1. Open [Buffer's API settings](https://publish.buffer.com/settings/api) and create a key. If it asks for permissions, select all of them. Uploading media needs `assets:write`.
+2. Copy the key. In PowerShell, open your settings file:
+
+   ```powershell
+   cd $HOME\catchhey
+   notepad .env
+   ```
+
+3. Paste the key between the quotes on the `BUFFER_API_KEY` line. Save and close Notepad. Never put the key in a chat, an email or the repository.
+4. Restart the app: `docker compose up -d`
+
+**3. Match brands to accounts**
+
+1. In the app, open **Settings**. Your Buffer accounts should be listed.
+2. Open **Brands**, choose a brand, and pick its account under each platform's **Publishes to**. Save.
+
+**4. Go live**
+
+1. Open `.env` again and change `PUBLISH_MODE="mock"` to `PUBLISH_MODE="buffer"`.
+2. Run `docker compose up -d`. The app now says **Live** instead of **Practice mode**.
+3. Start with one post on one account, and check it on the platform.
+
+To go back to practice, change the line back to `mock` and run `docker compose up -d`.
+
+Good to know:
+
+- The app hands a post to Buffer only when it's due, so until then you can still change or stop it here. That also means this computer has to be on at the scheduled time.
+- Posts you approved in practice mode are never sent for real. They go to the Log, where you can retry them.
+- YouTube videos publish as public Shorts, marked "not made for kids". TikTok videos get the "Promotional content" label unless you turn it off for that brand.
+- If a post fails, retry it from this app's Log, not in Buffer. Doing both could post it twice.
 
 ## Bot API
 

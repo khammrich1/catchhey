@@ -6,12 +6,15 @@ import { z } from "zod";
 import type { ActionResult, ConflictView } from "@/lib/action-result";
 import { normalizeHashtag } from "@/lib/caption";
 import { PLATFORMS, type Platform } from "@/lib/platforms";
+import { YOUTUBE_CATEGORIES } from "@/lib/youtube";
 import { fromInputValue } from "@/lib/time";
 import { createApiKey } from "@/server/api-keys";
 import { getOwner, signIn, signOut } from "@/server/auth";
 import { db } from "@/server/db";
 import { AppError } from "@/server/errors";
+import { cachedChannels, channelProblem } from "@/server/platforms/buffer-client";
 import * as posts from "@/server/posts";
+import { checkUnclear } from "@/server/publisher";
 
 // Every action checks the sign-in itself, because actions can be called without loading a page.
 
@@ -130,6 +133,11 @@ const brandSchema = z.object({
       landingUrl: short,
       dailyCap: z.number("Enter a daily cap.").int().min(1, "The daily cap must be at least 1.").max(100),
       minGapMinutes: z.number("Enter a minimum gap.").int().min(0).max(1440, "The gap can be up to 1440 minutes."),
+      bufferChannelId: z.string().max(100).nullable(),
+      youtubeCategoryId: z
+        .string()
+        .refine((v) => YOUTUBE_CATEGORIES.some(([value]) => value === v), "Pick a YouTube category from the list."),
+      tiktokPromotional: z.boolean(),
     }),
   ),
 });
@@ -143,11 +151,13 @@ export const saveBrandAction = async (brandId: string, form: BrandForm) =>
       const logo = await db.mediaAsset.findUnique({ where: { id: logoMediaId } });
       if (logo?.kind !== "IMAGE") throw new AppError("The logo must be an image.");
     }
+    const connections = await connect(brandId, platforms);
     await db.$transaction([
       db.brand.update({ where: { id: brandId }, data: { ...brand, logoMediaId, isPlaceholder: false } }),
       ...platforms.map(({ platform, hashtags, ...rest }) => {
         const data = {
           ...rest,
+          ...connections.get(platform),
           hashtags: [...new Set(hashtags.split(/[\s,]+/).map(normalizeHashtag).filter(Boolean))],
         };
         return db.brandPlatform.upsert({
@@ -157,6 +167,48 @@ export const saveBrandAction = async (brandId: string, form: BrandForm) =>
         });
       }),
     ]);
+  });
+
+/** Works out which Buffer account each platform uses. Only a changed choice needs Buffer to answer. */
+async function connect(brandId: string, chosen: z.output<typeof brandSchema>["platforms"]) {
+  const saved = await db.brandPlatform.findMany({ where: { brandId } });
+  const result = new Map<
+    Platform,
+    { bufferChannelId: string | null; bufferOrganizationId: string | null }
+  >();
+  for (const { platform, bufferChannelId } of chosen) {
+    if (bufferChannelId === (saved.find((p) => p.platform === platform)?.bufferChannelId ?? null)) continue;
+    if (!bufferChannelId) {
+      result.set(platform, { bufferChannelId: null, bufferOrganizationId: null });
+      continue;
+    }
+    const channel = (await cachedChannels().catch((error: Error) => Promise.reject(new AppError(error.message)))).find(
+      (c) => c.id === bufferChannelId,
+    );
+    if (!channel) throw new AppError("That account is no longer in Buffer. Reload the page and pick again.");
+    const problem = channelProblem(channel, platform);
+    if (problem) throw new AppError(problem);
+    const owner = await db.brandPlatform.findUnique({ where: { bufferChannelId }, include: { brand: true } });
+    if (owner && owner.brandId !== brandId) {
+      throw new AppError(`${channel.name} is already connected to ${owner.brand.name}. Disconnect it there first.`);
+    }
+    result.set(platform, { bufferChannelId, bufferOrganizationId: channel.organizationId });
+  }
+  return result;
+}
+
+/** Asks Buffer for the account list again, after connecting a new one there. */
+export const refreshBufferAction = async () =>
+  run(async () => {
+    await cachedChannels(true).catch((error: Error) => Promise.reject(new AppError(error.message)));
+  });
+
+/** Asks Buffer again about a post it never confirmed. */
+export const checkUnclearAction = async (targetId: string) =>
+  run(async () => {
+    if (!(await checkUnclear(id.parse(targetId)))) {
+      throw new AppError("Buffer is still working on it. Check again in a few minutes.");
+    }
   });
 
 export const createKeyAction = async (name: string) =>

@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/time";
 import { audit } from "./audit";
 import { db, type Tx } from "./db";
 import { AppError, notFound } from "./errors";
+import { isPracticeMode } from "./platforms";
 import { findConflict, lockSchedule, OUTCOME_UNKNOWN, type SlotConflict } from "./scheduling";
 
 export const postInclude = {
@@ -148,6 +149,7 @@ export async function approvePost(postId: string, at: Date | null, onConflict: O
         .filter((issue) => issue.level === "error")
         .map((issue) => issue.message);
     });
+    problems.push(...drafts.flatMap((target) => connectionProblem(post.brand, target.platform) ?? []));
     if (problems.length > 0) throw new AppError(problems.join(" "), "NOT_READY", 422, { problems });
 
     // Slots are worked out before anything changes, so a warning leaves the post untouched.
@@ -155,7 +157,7 @@ export async function approvePost(postId: string, at: Date | null, onConflict: O
     for (const target of drafts) {
       await tx.postTarget.update({
         where: { id: target.id },
-        data: { status: "APPROVED", approvedAt: new Date() },
+        data: { status: "APPROVED", approvedAt: new Date(), approvedInPractice: isPracticeMode() },
       });
       await audit(tx, { actor: "OWNER", action: "target.approved", postId, targetId: target.id });
       const slot = slots?.get(target.id);
@@ -330,6 +332,12 @@ async function lockTarget(tx: Tx, targetId: string) {
   return { post, target };
 }
 
+/** Outside practice mode, a post needs an account to go to. */
+function connectionProblem(brand: FullPost["brand"], platform: Platform) {
+  if (isPracticeMode() || requirePlatform(brand, platform).bufferChannelId) return null;
+  return `Connect ${brand.name}'s ${PLATFORM_NAMES[platform]} to Buffer under Brands first.`;
+}
+
 interface Slot {
   at: Date;
   override: boolean;
@@ -338,6 +346,8 @@ interface Slot {
 async function findSlots(tx: Tx, post: FullPost, targets: Target[], at: Date, onConflict: OnConflict) {
   const slots = new Map<string, Slot>();
   const conflicts: SlotConflict[] = [];
+  const unconnected = targets.flatMap((target) => connectionProblem(post.brand, target.platform) ?? []);
+  if (unconnected.length > 0) throw new AppError(unconnected.join(" "), "NOT_CONNECTED");
   // Targets come sorted by platform, so locks are always taken in the same order.
   for (const target of targets) {
     await lockSchedule(tx, post.brandId, target.platform);
@@ -366,6 +376,8 @@ async function putOnSchedule(
     where: { id: target.id },
     data: {
       status: "SCHEDULED",
+      // Scheduling is the owner acting in the current mode, so it counts as approval for it.
+      approvedInPractice: isPracticeMode(),
       scheduledAt: slot.at,
       limitOverride: slot.override,
       errorCode: null,

@@ -12,6 +12,8 @@ export const CAPTION_LIMITS: Record<Platform, number> = {
 export function captionLength(platform: Platform, caption: string) {
   if (platform === Platform.X) return twitter.parseTweet(caption).weightedLength;
   if (platform === Platform.YOUTUBE) return new TextEncoder().encode(caption).length;
+  // Buffer counts every line break on Instagram as 2.
+  if (platform === Platform.INSTAGRAM) return caption.length + (caption.match(/\n/g)?.length ?? 0);
   return caption.length;
 }
 
@@ -31,5 +33,3 @@ export function withBrandDefaults(caption: string, defaults: { landingUrl: strin
   const link = defaults.landingUrl && !caption.includes(defaults.landingUrl) ? defaults.landingUrl : "";
   return [caption.trim(), link, tags.join(" ")].filter(Boolean).join("\n\n");
 }
-
-export const hasLink = (caption: string) => twitter.extractUrls(caption).length > 0;

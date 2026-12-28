@@ -8,6 +8,7 @@ import { dayKey, formatTime, TIME_ZONE, toInputValue } from "@/lib/time";
 import { requireOwner } from "@/server/auth";
 import { brandOrder } from "@/server/brands";
 import { db } from "@/server/db";
+import { isPracticeMode } from "@/server/platforms";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -56,6 +57,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   function overCap(items: Item[]) {
     const counts = new Map<string, { brand: string; platform: Platform; count: number; cap: number }>();
     for (const { target } of items) {
+      if (target.approvedInPractice !== isPracticeMode()) continue;
       if (target.status === "FAILED" && target.errorCode !== "OUTCOME_UNKNOWN") continue;
       const { brand } = target.post;
       const key = `${brand.id}:${target.platform}`;

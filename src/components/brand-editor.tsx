@@ -2,13 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { saveBrandAction, type BrandForm } from "@/app/actions";
-import { PLATFORM_NAMES } from "@/lib/platforms";
+import { PLATFORM_NAMES, type Platform } from "@/lib/platforms";
+import { YOUTUBE_CATEGORIES } from "@/lib/youtube";
+import type { BufferAccounts } from "@/server/buffer-accounts";
 import { uploadFile } from "./upload";
 
 const COLORS = [["primaryColor", "Main color"], ["secondaryColor", "Second color"], ["accentColor", "Accent color"]] as const;
 const TEXT = [["name", "Name"], ["website", "Website"], ["headingFont", "Heading font"], ["bodyFont", "Body font"]] as const;
 
-export function BrandEditor({ brandId, initial }: { brandId: string; initial: BrandForm }) {
+export function BrandEditor({ brandId, buffer, initial }: { brandId: string; buffer: BufferAccounts; initial: BrandForm }) {
   const [form, setForm] = useState(initial);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -95,6 +97,12 @@ export function BrandEditor({ brandId, initial }: { brandId: string; initial: Br
           </label>
           {p.enabled && (
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <BufferSelect
+                buffer={buffer}
+                platform={p.platform}
+                value={p.bufferChannelId}
+                onChange={(bufferChannelId) => setPlatform(i, { bufferChannelId })}
+              />
               <label className="block">
                 <span className="label">Handle</span>
                 <input className="field" placeholder="@name" value={p.handle} onChange={(e) => setPlatform(i, { handle: e.target.value })} />
@@ -109,6 +117,33 @@ export function BrandEditor({ brandId, initial }: { brandId: string; initial: Br
               </label>
               <NumberField label="Most posts per day" value={p.dailyCap} min={1} onChange={(dailyCap) => setPlatform(i, { dailyCap })} />
               <NumberField label="Minutes between posts" value={p.minGapMinutes} min={0} onChange={(minGapMinutes) => setPlatform(i, { minGapMinutes })} />
+              {p.platform === "YOUTUBE" && (
+                <label className="block">
+                  <span className="label">Video category</span>
+                  <select
+                    className="field"
+                    value={p.youtubeCategoryId}
+                    onChange={(e) => setPlatform(i, { youtubeCategoryId: e.target.value })}
+                  >
+                    {YOUTUBE_CATEGORIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  </select>
+                  <span className="hint mt-1 block">Videos publish as public and &quot;not made for kids&quot;.</span>
+                </label>
+              )}
+              {p.platform === "TIKTOK" && (
+                <label className="flex items-start gap-3 text-sm sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 accent-ink"
+                    checked={p.tiktokPromotional}
+                    onChange={(e) => setPlatform(i, { tiktokPromotional: e.target.checked })}
+                  />
+                  <span>
+                    Add TikTok&apos;s &quot;Promotional content&quot; label
+                    <span className="hint block">For videos that promote your own business.</span>
+                  </span>
+                </label>
+              )}
             </div>
           )}
         </fieldset>
@@ -119,6 +154,40 @@ export function BrandEditor({ brandId, initial }: { brandId: string; initial: Br
         {message && <p role="status" className={`text-sm ${message.ok ? "text-go" : "text-stop"}`}>{message.text}</p>}
       </div>
     </form>
+  );
+}
+
+function BufferSelect(props: {
+  buffer: BufferAccounts;
+  platform: Platform;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const { buffer, platform, value } = props;
+  const options = buffer.accounts.filter((a) => a.platform === platform);
+  const chosen = options.find((a) => a.id === value);
+  return (
+    <label className="block sm:col-span-2">
+      <span className="label">Publishes to</span>
+      <select className="field" value={value ?? ""} onChange={(e) => props.onChange(e.target.value || null)}>
+        <option value="">Not connected</option>
+        {value && !chosen && <option value={value}>Connected account (Buffer can&apos;t be reached or no longer has it)</option>}
+        {options.map((a) => (
+          <option key={a.id} value={a.id} disabled={a.problem !== null && a.id !== value}>
+            {a.name}
+            {a.problem && " (needs attention)"}
+          </option>
+        ))}
+      </select>
+      {options.filter((a) => a.problem).map((a) => (
+        <span key={a.id} className="mt-1 block text-sm text-warn">{a.name}: {a.problem}</span>
+      ))}
+      {options.length === 0 && (
+        <span className="hint mt-1 block">
+          {buffer.error ?? `Buffer has no ${PLATFORM_NAMES[platform]} account yet. Connect it in Buffer, then refresh the list under Settings.`}
+        </span>
+      )}
+    </label>
   );
 }
 

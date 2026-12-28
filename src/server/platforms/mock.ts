@@ -34,9 +34,11 @@ export class MockAdapter implements PlatformAdapter {
     };
   }
 
-  async refreshToken(): Promise<never> {
-    throw new Error("Practice accounts have no login to refresh.");
+  async lookup() {
+    return null;
   }
+
+  async refreshToken() {}
 
   async getHealth() {
     return { status: "ok" as const, message: "Practice mode. Nothing is sent to a real account." };

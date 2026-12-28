@@ -12,7 +12,7 @@ const LINKS = [
   ["/settings", "Settings"],
 ] as const;
 
-export function Nav(props: { waiting: number; failed: number; children: React.ReactNode }) {
+export function Nav(props: { waiting: number; failed: number; practice: boolean; children: React.ReactNode }) {
   const path = usePathname();
   const counts: Record<string, number> = { "/queue": props.waiting, "/log": props.failed };
   return (
@@ -49,7 +49,11 @@ export function Nav(props: { waiting: number; failed: number; children: React.Re
         })}
       </ul>
       <div className="hidden space-y-3 px-3 md:block">
-        <p className="rounded-lg bg-warn-bg px-3 py-2 text-xs text-warn">Practice mode. Nothing is sent to real accounts.</p>
+        {props.practice ? (
+          <p className="rounded-lg bg-warn-bg px-3 py-2 text-xs text-warn">Practice mode. Nothing is sent to real accounts.</p>
+        ) : (
+          <p className="rounded-lg bg-go-bg px-3 py-2 text-xs text-go">Live. Approved posts publish to your real accounts.</p>
+        )}
         {props.children}
       </div>
     </nav>
