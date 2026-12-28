@@ -1,6 +1,8 @@
-# Platform access and app review checklist
+# Platform access and app review checklist (fallback)
 
-What to set up on YouTube, Instagram, X and TikTok so GBE Social can publish to accounts you own.
+> **You do not need to do anything in this document.** On December 28, 2026, the plan changed: GBE Social will publish through Buffer, so no developer accounts, app reviews or TikTok application are needed. Keep this as a reference in case you later want to replace Buffer with direct connections.
+
+What you would set up on YouTube, Instagram, X and TikTok for GBE Social to publish directly to accounts you own, without Buffer.
 
 **Rules checked:** December 28, 2026, against each platform's own documentation (linked in each section). Prices, limits and portal screens change, so recheck a section before you act on it if it is more than a couple of months old. Items marked **Unconfirmed** are ones the documentation does not settle.
 
@@ -8,16 +10,16 @@ What to set up on YouTube, Instagram, X and TikTok so GBE Social can publish to 
 
 GBE Social is a private tool: one operator, five brands, only accounts you own. That decides which route works on each platform.
 
-| Platform | Review needed for your own accounts? | What you can publish before any review | Cost | Main thing to do |
+| Platform | Review needed for your own accounts? | What you can publish before any review | Cost | Main thing to do on this route |
 | --- | --- | --- | --- | --- |
 | **YouTube** | No | Public Shorts, up to 100 uploads a day | Free | Create a Google Cloud project |
 | **Instagram** | No (Standard Access) | Reels and carousels to accounts added to your app. Public visibility is **unconfirmed** until tested | Free | Create a Meta app and add each brand account |
 | **X** | No review step in the signup docs | Everything, once you buy credits | $0.015 per post, **$0.20 per post containing a link** | Create a developer account and buy credits |
 | **TikTok** | **Yes** | Nothing on the recommended route | No fee listed in the pages checked | Apply for the Accounts API as a business |
 
-### The TikTok route has to change
+### Which TikTok API to use
 
-The project plan names TikTok's **Content Posting API**. TikTok's rules for it exclude this app:
+The original project plan names TikTok's **Content Posting API**. TikTok's rules for it exclude this app:
 
 - The [Content Sharing Guidelines](https://developers.tiktok.com/docs/en/content-sharing-guidelines) list as not acceptable: "A utility tool to help upload contents to the account(s) you or your team manages."
 - The [App Review Guidelines](https://developers.tiktok.com/docs/en/app-review-guidelines) say "Apps must not be for private or personal use."
@@ -25,14 +27,14 @@ The project plan names TikTok's **Content Posting API**. TikTok's rules for it e
 
 Use the **Accounts API** in TikTok API for Business instead. Its [authorized uses](https://business-api.tiktok.com/portal/docs/accounts-api-overview/v1.3) include publishing video or photo posts to a brand's owned accounts, and its definition of a developer includes "a business themselves". Do not describe GBE Social as a public product to get through the Content Posting API audit. TikTok can permanently ban an account and business entity for guideline violations.
 
-### Order to do things in
+### Order to do things in, if you switch to this route
 
 1. **TikTok:** apply first. It is the only one waiting on a reviewer.
 2. **YouTube:** quickest, with no review and no cost.
 3. **Instagram:** no review, but every account must be a professional account.
 4. **X:** leave until the X adapter is ready to test, because free signup credits expire after 3 months.
 
-## Before you start
+## Before you start on this route
 
 - [ ] **A domain you control, with HTTPS.** The app needs a public address for sign-in callbacks, such as `https://social.example.com`. The examples below use that address. Replace it with yours.
 - [ ] **A public address for media**, such as `https://media.example.com`, normally a custom domain on the Cloudflare R2 bucket. Instagram and TikTok download media from a URL, so files on your own computer will not work for them.
@@ -280,7 +282,9 @@ A tracked link such as `airlock.tv/x` in the post text triggers the higher price
 
 ---
 
-## What this means for the app build
+## What direct connections would mean for the app build
+
+These apply to direct adapters. Buffer has its own API, limits and sign-in. X's rule against near-identical posts across your accounts applies whichever way you publish.
 
 - **TikTok adapter:** build for the Accounts API (`business-api.tiktok.com`), not the Content Posting API. The sign-in flow, endpoints and permission names differ.
 - **Media storage:** Instagram and TikTok need public HTTPS URLs without redirects. Local disk storage works only with the mock adapter.
@@ -289,7 +293,7 @@ A tracked link such as `airlock.tv/x` in the post text triggers the higher price
 - **Cross-posting:** warn when two brands have near-identical X posts.
 - **Tokens:** refresh on a schedule and show connection health, since lifetimes range from 2 hours to 1 year.
 
-## Progress tracker
+## Progress tracker (only if you switch to this route)
 
 | Step | TikTok | YouTube | Instagram | X |
 | --- | --- | --- | --- | --- |
