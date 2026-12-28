@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import { signOutAction } from "@/app/actions";
+import { ApiKeys } from "@/components/api-keys";
+import { PageTitle } from "@/components/ui";
+import { formatDateTime } from "@/lib/time";
+import { requireOwner } from "@/server/auth";
+import { db } from "@/server/db";
+import { env } from "@/server/env";
+import { isWorkerRunning } from "@/server/status";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default async function SettingsPage() {
+  const owner = await requireOwner();
+  const [keys, workerRunning] = await Promise.all([
+    db.apiKey.findMany({ where: { revokedAt: null }, orderBy: { createdAt: "desc" } }),
+    isWorkerRunning(),
+  ]);
+  const facts = [
+    ["Publishing", "Practice mode. Nothing is sent to real accounts."],
+    ["Worker", workerRunning ? "Running" : "Not running"],
+    ["Media storage", env().STORAGE_DRIVER === "r2" ? "Cloudflare R2" : "Local folder"],
+    ["Signed in as", owner.email],
+  ];
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageTitle>Settings</PageTitle>
+      <dl className="panel mb-8 divide-y divide-line text-sm">
+        {facts.map(([name, value]) => (
+          <div key={name} className="flex gap-4 px-5 py-3">
+            <dt className="w-32 shrink-0 font-semibold">{name}</dt>
+            <dd className="min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <h2 className="mb-1 font-bold">Bot API keys</h2>
+      <p className="hint mb-4">A bot with a key can upload media and add drafts to your queue. It can never approve or publish.</p>
+      <ApiKeys
+        keys={keys.map((k) => ({
+          id: k.id,
+          name: k.name,
+          prefix: k.prefix,
+          lastUsed: k.lastUsedAt ? `Last used ${formatDateTime(k.lastUsedAt)}` : "Never used",
+        }))}
+      />
+      <form action={signOutAction} className="mt-8 md:hidden">
+        <button className="btn">Sign out</button>
+      </form>
+    </div>
+  );
+}
