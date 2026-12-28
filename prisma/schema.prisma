@@ -1,0 +1,255 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Platform {
+  INSTAGRAM
+  YOUTUBE
+  X
+  TIKTOK
+}
+
+/// Allowed moves are enforced by a trigger in the first migration as well as in code.
+enum PostStatus {
+  DRAFT
+  APPROVED
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum AttemptOutcome {
+  STARTED
+  SUCCEEDED
+  FAILED
+  /// The platform may or may not have accepted the post. Never retried without the owner checking.
+  UNKNOWN
+}
+
+enum Actor {
+  OWNER
+  BOT
+  WORKER
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  sessions     Session[]
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  /// First characters of the key, so the owner can tell keys apart. The key itself is never stored.
+  prefix     String
+  keyHash    String    @unique
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  posts      Post[]
+}
+
+model Brand {
+  id             String          @id @default(cuid())
+  slug           String          @unique
+  name           String
+  description    String          @default("")
+  website        String          @default("")
+  primaryColor   String          @default("#475569")
+  secondaryColor String          @default("#0f172a")
+  accentColor    String          @default("#94a3b8")
+  headingFont    String          @default("")
+  bodyFont       String          @default("")
+  /// True until the owner has confirmed the brand details.
+  isPlaceholder  Boolean         @default(false)
+  sortOrder      Int             @default(0)
+  logoMediaId    String?         @unique
+  logo           MediaAsset?     @relation("BrandLogo", fields: [logoMediaId], references: [id], onDelete: SetNull)
+  platforms      BrandPlatform[]
+  posts          Post[]
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+}
+
+/// One brand's settings on one platform.
+model BrandPlatform {
+  id            String              @id @default(cuid())
+  brandId       String
+  brand         Brand               @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  platform      Platform
+  enabled       Boolean             @default(true)
+  handle        String              @default("")
+  hashtags      String[]            @default([])
+  landingUrl    String              @default("")
+  dailyCap      Int                 @default(1)
+  minGapMinutes Int                 @default(0)
+  connection    PlatformConnection?
+
+  @@unique([brandId, platform])
+}
+
+/// OAuth tokens for a connected account (Phase 2). Token columns hold AES-256-GCM ciphertext only.
+model PlatformConnection {
+  id                    String        @id @default(cuid())
+  brandPlatformId       String        @unique
+  brandPlatform         BrandPlatform @relation(fields: [brandPlatformId], references: [id], onDelete: Cascade)
+  externalAccountId     String
+  accountName           String        @default("")
+  scopes                String[]      @default([])
+  accessTokenEncrypted  String
+  refreshTokenEncrypted String?
+  accessTokenExpiresAt  DateTime?     @db.Timestamptz(3)
+  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+}
+
+model MediaAsset {
+  id            String      @id @default(cuid())
+  kind          MediaKind
+  originalName  String
+  mimeType      String
+  bytes         Int
+  sha256        String
+  /// As displayed, after applying any rotation stored in the file.
+  width         Int
+  height        Int
+  durationMs    Int?
+  videoCodec    String?
+  audioCodec    String?
+  fps           Float?
+  storageDriver String
+  storageKey    String      @unique
+  posterKey     String?
+  uploadedBy    Actor
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  posts         PostMedia[]
+  logoFor       Brand?      @relation("BrandLogo")
+}
+
+/// One piece of content. Each platform it goes to is a PostTarget with its own status.
+model Post {
+  id             String       @id @default(cuid())
+  brandId        String
+  brand          Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  /// Used as the YouTube title, and as a label in the app.
+  title          String       @default("")
+  /// Note to the reviewer. Never published.
+  notes          String       @default("")
+  /// Suggested time. Only approval puts a time on the schedule.
+  proposedAt     DateTime?    @db.Timestamptz(3)
+  createdBy      Actor
+  apiKeyId       String?
+  apiKey         ApiKey?      @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  /// Lets a bot repeat a request without creating the draft twice.
+  idempotencyKey String?
+  archivedAt     DateTime?    @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  media          PostMedia[]
+  targets        PostTarget[]
+
+  @@unique([apiKeyId, idempotencyKey])
+  @@index([brandId, createdAt])
+}
+
+model PostMedia {
+  postId   String
+  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mediaId  String
+  media    MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  position Int
+
+  @@id([postId, position])
+  @@index([mediaId])
+}
+
+model PostTarget {
+  id               String           @id @default(cuid())
+  postId           String
+  post             Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform         Platform
+  /// Exactly the text that will be published, hashtags and link included.
+  caption          String
+  status           PostStatus       @default(DRAFT)
+  approvedAt       DateTime?        @db.Timestamptz(3)
+  scheduledAt      DateTime?        @db.Timestamptz(3)
+  /// The owner chose to go over the daily cap or inside the minimum gap for this slot.
+  limitOverride    Boolean          @default(false)
+  publishedAt      DateTime?        @db.Timestamptz(3)
+  externalUrl      String?
+  errorCode        String?
+  errorMessage     String?
+  currentAttemptId String?
+  /// Refreshed while a publish is running, so a crashed worker can be told from a slow one.
+  heartbeatAt      DateTime?        @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+  attempts         PublishAttempt[]
+
+  @@unique([postId, platform])
+  @@index([status, scheduledAt])
+}
+
+model PublishAttempt {
+  id           String         @id @default(cuid())
+  targetId     String
+  target       PostTarget     @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  number       Int
+  outcome      AttemptOutcome @default(STARTED)
+  /// True when nothing was sent to a real platform.
+  isPractice   Boolean
+  /// What was sent, kept even if the post is edited later.
+  request      Json
+  response     Json?
+  errorCode    String?
+  errorMessage String?
+  externalId   String?
+  externalUrl  String?
+  startedAt    DateTime       @default(now()) @db.Timestamptz(3)
+  finishedAt   DateTime?      @db.Timestamptz(3)
+
+  @@unique([targetId, number])
+  @@index([startedAt])
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  actor     Actor
+  action    String
+  postId    String?
+  targetId  String?
+  detail    Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([postId, createdAt])
+}
+
+/// Single row the worker updates every tick, so the app can warn when it is not running.
+model WorkerHeartbeat {
+  id     Int      @id @default(1)
+  seenAt DateTime @db.Timestamptz(3)
+}
