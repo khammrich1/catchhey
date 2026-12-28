@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <button className="text-sm text-soft hover:text-ink">Sign out</button>
         </form>
       </Nav>
-      <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-8 md:pb-12">
+      <main className="min-w-0 flex-1 overflow-x-clip px-4 pt-6 pb-28 md:px-8 md:pb-12">
         {!workerRunning && (
           <p role="status" className="mb-6 rounded-lg bg-warn-bg px-4 py-3 text-sm text-warn">
             <strong>The publishing worker is not running.</strong> Scheduled posts won&apos;t go out until it starts.

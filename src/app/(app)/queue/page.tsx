@@ -33,7 +33,7 @@ export default async function QueuePage() {
       ) : (
         <>
           <p className="hint mb-4">Swipe right to approve, left to archive, or use the buttons.</p>
-          <div className="space-y-6 overflow-x-clip">
+          <div className="space-y-6">
             {posts.map((post) => (
               <ReviewCard
                 key={`${post.id}-${post.updatedAt.getTime()}`}

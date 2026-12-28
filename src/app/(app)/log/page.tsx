@@ -77,7 +77,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                   {a.number > 1 && <span className="text-soft">Attempt {a.number}</span>}
                   <span className="text-soft tabular-nums md:ml-auto">{formatDateTime(a.startedAt)}</span>
                 </div>
-                {a.errorMessage && <p className="mt-1 text-stop">{a.errorMessage}</p>}
+                {a.errorMessage && <p className={`mt-1 ${a.outcome === "SUCCEEDED" ? "text-soft" : "text-stop"}`}>{a.errorMessage}</p>}
                 {a.externalUrl &&
                   (a.isPractice ? (
                     <p className="mt-1 break-all text-soft">{a.externalUrl}</p>
