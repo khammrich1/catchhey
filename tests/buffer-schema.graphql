@@ -1,0 +1,276 @@
+# The parts of Buffer's schema this app uses, copied from https://developers.buffer.com/reference.html
+# in December 2026. The tests check every request the app makes against it.
+
+type Query {
+  account: Account!
+  channel(input: ChannelInput!): Channel!
+  channels(input: ChannelsInput!): [Channel!]!
+  post(input: PostInput!): Post!
+  posts(after: String, first: Int, input: PostsInput!): PostsResults!
+}
+
+type Mutation {
+  createPost(input: CreatePostInput!): PostActionPayload!
+}
+
+type Account {
+  organizations: [Organization!]!
+}
+
+type Organization {
+  id: OrganizationId!
+}
+
+scalar OrganizationId
+
+type Channel {
+  id: ChannelId!
+  displayName: String
+  isDisconnected: Boolean!
+  isLocked: Boolean!
+  isQueuePaused: Boolean!
+  name: String!
+  organizationId: OrganizationId!
+  service: Service!
+  type: ChannelType!
+}
+
+scalar ChannelId
+
+enum Service {
+  bluesky
+  facebook
+  googlebusiness
+  instagram
+  linkedin
+  mastodon
+  pinterest
+  startPage
+  substack
+  threads
+  tiktok
+  twitter
+  whatsapp
+  youtube
+}
+
+enum ChannelType {
+  account
+  business
+  channel
+  group
+  page
+  profile
+}
+
+input ChannelInput {
+  id: ChannelId!
+}
+
+input ChannelsInput {
+  organizationId: OrganizationId!
+}
+
+type Post {
+  id: PostId!
+  error: PostPublishingError
+  externalLink: String
+  sentAt: DateTime
+  status: PostStatus!
+  text: String!
+}
+
+scalar PostId
+
+type PostPublishingError {
+  message: String!
+  rawError: String
+  supportUrl: String
+}
+
+scalar DateTime
+
+enum PostStatus {
+  draft
+  error
+  needs_approval
+  scheduled
+  sending
+  sent
+}
+
+input PostInput {
+  id: PostId!
+}
+
+type PostsResults {
+  edges: [PostsEdge!]
+}
+
+type PostsEdge {
+  node: Post!
+}
+
+input PostsInput {
+  filter: PostsFiltersInput
+  organizationId: OrganizationId!
+}
+
+input PostsFiltersInput {
+  channelIds: [ChannelId!]
+  dueAt: DateTimeComparator
+  status: [PostStatus!]
+  createdAt: DateTimeComparator
+}
+
+input DateTimeComparator {
+  end: DateTime
+  start: DateTime
+}
+
+union PostActionPayload = PostActionSuccess | NotFoundError | UnauthorizedError | UnexpectedError | RestProxyError | LimitReachedError | InvalidInputError
+
+type PostActionSuccess {
+  post: Post!
+}
+
+interface MutationError {
+  message: String!
+}
+
+type NotFoundError implements MutationError {
+  message: String!
+}
+
+type UnauthorizedError implements MutationError {
+  message: String!
+}
+
+type UnexpectedError implements MutationError {
+  message: String!
+}
+
+type RestProxyError implements MutationError {
+  message: String!
+}
+
+type LimitReachedError implements MutationError {
+  message: String!
+}
+
+type InvalidInputError implements MutationError {
+  message: String!
+}
+
+input CreatePostInput {
+  aiAssisted: Boolean
+  assets: [AssetInput!]! = []
+  channelId: ChannelId!
+  draftId: DraftId
+  dueAt: DateTime
+  ideaId: IdeaId
+  metadata: PostInputMetaData
+  mode: ShareMode!
+  needsApproval: Boolean! = false
+  saveToDraft: Boolean
+  schedulingType: SchedulingType!
+  source: String
+  tagIds: [TagId!]
+  text: String
+}
+
+input AssetInput {
+  image: ImageAssetInput
+  video: VideoAssetInput
+}
+
+input ImageAssetInput {
+  id: AssetId
+  url: String
+}
+
+scalar AssetId
+
+input VideoAssetInput {
+  id: AssetId
+  url: String
+}
+
+scalar DraftId
+
+scalar IdeaId
+
+input PostInputMetaData {
+  instagram: InstagramPostMetadataInput
+  tiktok: TikTokPostMetadataInput
+  twitter: TwitterPostMetadataInput
+  youtube: YoutubePostMetadataInput
+}
+
+input InstagramPostMetadataInput {
+  firstComment: String
+  shouldShareToFeed: Boolean!
+  type: PostType!
+}
+
+enum PostType {
+  carousel
+  event
+  ghost_post
+  offer
+  post
+  reel
+  regularVideo
+  short
+  story
+  thread
+  whats_new
+}
+
+input TikTokPostMetadataInput {
+  isAiGenerated: Boolean
+  isBrandedContent: Boolean
+  isBrandOrganic: Boolean
+  title: String
+}
+
+input TwitterPostMetadataInput {
+  isAiGenerated: Boolean
+}
+
+input YoutubePostMetadataInput {
+  categoryId: String
+  embeddable: Boolean
+  isAiGenerated: Boolean
+  license: YoutubeLicense
+  madeForKids: Boolean
+  notifySubscribers: Boolean
+  privacy: YoutubePrivacy
+  title: String
+  type: PostType
+}
+
+enum YoutubeLicense {
+  creativeCommon
+  youtube
+}
+
+enum YoutubePrivacy {
+  private
+  public
+  unlisted
+}
+
+enum ShareMode {
+  addToQueue
+  customScheduled
+  shareNext
+  shareNow
+}
+
+enum SchedulingType {
+  automatic
+  notification
+}
+
+scalar TagId

@@ -1,0 +1,59 @@
+name: gbe-social
+
+x-app: &app
+  build: .
+  image: gbe-social
+  env_file: .env
+  environment: &app-env
+    DATABASE_URL: postgresql://gbe:gbe@db:5432/gbe_social
+    STORAGE_DIR: /data/storage
+  volumes:
+    - media:/data/storage
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: gbe
+      # Not reachable from outside: this database has no published port.
+      POSTGRES_PASSWORD: gbe
+      POSTGRES_DB: gbe_social
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gbe -d gbe_social"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Updates the database, creates your login and adds any missing brands, then exits.
+  setup:
+    <<: *app
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    # Only this computer can open the app. Put a reverse proxy with HTTPS in front to host it.
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: node --import tsx src/worker/index.ts
+    # Time to finish a publish in progress when stopping.
+    stop_grace_period: 2m
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  database:
+  media:
